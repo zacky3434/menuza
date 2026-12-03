@@ -1,0 +1,402 @@
+{% extends "base.html" %}
+{% block title %}Portal Santri — Dapur PeTIK{% endblock %}
+
+{% block content %}
+<section class="mb-10">
+  <div class="flex flex-wrap items-center justify-between gap-4 mb-5">
+    <div>
+      <div class="flex flex-wrap items-center gap-2 mb-2">
+        <span class="inline-block px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300">
+          📢 Pengumuman Resmi Chef • {{ today_str }}
+        </span>
+        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+          <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+          Live • <span id="lastSyncTime">Aktif</span>
+        </span>
+      </div>
+      <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight">Menu Masakan Hari Ini</h1>
+      <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">
+        Diperbarui otomatis setiap kali Chef mem-publish menu atau mengubah status masak.
+      </p>
+    </div>
+
+    <div class="flex flex-wrap gap-2">
+      <a href="{{ url_for('referensi_menu') }}"
+        class="px-4 py-2.5 rounded-xl font-bold text-sm text-white bg-sky-600 hover:bg-sky-700 shadow-md transition">
+        📚 Lihat Referensi Menu
+      </a>
+      <button onclick="document.getElementById('modalRequestMenu').classList.remove('hidden')"
+        class="px-4 py-2.5 rounded-xl font-bold text-sm text-white bg-emerald-600 hover:bg-emerald-700 shadow-md transition">
+        🙋 Usulkan Masakan
+      </button>
+    </div>
+  </div>
+
+  <!-- Grid Menu Hari Ini (Target Auto-Refresh) -->
+  <div id="publishedMenusGrid" class="grid grid-cols-1 md:grid-cols-3 gap-5">
+    {% for item in published_menus %}
+    <div class="bg-white dark:bg-slate-900 rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col">
+      <div class="relative h-44 bg-slate-200 dark:bg-slate-800">
+        <img
+          src="{{ item.gambar_url if item.gambar_url else url_for('recipe_poster', recipe_id=item.recipe_id) }}"
+          onerror="this.onerror=null; this.src='{{ url_for('recipe_poster', recipe_id=item.recipe_id) }}';"
+          alt="{{ item.recipe_nama }}" class="w-full h-full object-cover"
+        />
+        <span class="absolute top-3 left-3 px-3 py-1 rounded-full text-xs font-extrabold bg-slate-900/80 text-white backdrop-blur">
+          {% if item.waktu_makan == 'Sarapan' %}🌅{% elif item.waktu_makan == 'Makan Siang' %}☀️{% else %}🌙{% endif %}
+          {{ item.waktu_makan }}
+        </span>
+        <span class="absolute top-3 right-3 px-2.5 py-1 rounded-full text-[11px] font-bold
+          {% if item.status == 'Siap Disajikan' %} bg-emerald-500 text-white
+          {% elif item.status == 'Sedang Dimasak' %} bg-amber-500 text-white
+          {% else %} bg-sky-500 text-white {% endif %}">
+          {{ item.status }}
+        </span>
+      </div>
+      <div class="p-5 flex-1">
+        <span class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold
+          {% if item.kategori == 'Takjil' %}bg-purple-100 text-purple-700 dark:bg-purple-950/60 dark:text-purple-300
+          {% elif item.kategori == 'Berkuah' %}bg-sky-100 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300
+          {% else %}bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300{% endif %}">
+          {{ item.kategori }}
+        </span>
+        <h2 class="text-lg font-extrabold mt-1.5">{{ item.recipe_nama }}</h2>
+        {% if item.catatan_chef %}
+        <p class="mt-2.5 text-xs p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 text-amber-900 dark:text-amber-200">
+          <strong>Pesan Chef:</strong> {{ item.catatan_chef }}
+        </p>
+        {% endif %}
+      </div>
+    </div>
+    {% else %}
+    <div class="col-span-3 p-10 text-center rounded-2xl bg-white dark:bg-slate-900 border border-dashed border-slate-300 dark:border-slate-700">
+      <div class="text-3xl mb-2">⏳</div>
+      <p class="font-bold text-slate-700 dark:text-slate-200">Chef belum mem-publish menu untuk hari ini.</p>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+<!-- VOTING USULAN MENU SANTRI -->
+<section class="mb-10 bg-white dark:bg-slate-900 rounded-3xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm">
+  <div class="mb-4">
+    <h2 class="text-xl font-extrabold">🗳️ Voting Usulan Masakan Santri</h2>
+    <p class="text-xs text-slate-500">Dukung usulan masakan agar diprioritaskan Chef.</p>
+  </div>
+
+  <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+    {% for req in santri_requests %}
+    <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex flex-col justify-between">
+      <div>
+        <div class="flex items-center justify-between gap-2 mb-1.5">
+          <span class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-slate-200 dark:bg-slate-700">{{ req.waktu_makan }} • {{ req.kategori }}</span>
+          <span class="text-[11px] font-bold px-2 py-0.5 rounded-full
+            {% if req.status == 'Disetujui' %} bg-emerald-100 text-emerald-700
+            {% elif req.status == 'Ditolak' %} bg-rose-100 text-rose-700
+            {% else %} bg-amber-100 text-amber-800 {% endif %}">
+            {{ req.status }}
+          </span>
+        </div>
+        <h3 class="font-extrabold text-base">{{ req.recipe_nama }}</h3>
+        <div class="text-xs text-slate-500">Oleh {{ req.pengusul }}</div>
+        {% if req.alasan %}
+        <p class="text-xs italic text-slate-600 dark:text-slate-300 mt-1.5">"{{ req.alasan }}"</p>
+        {% endif %}
+      </div>
+
+      <div class="mt-4 pt-3 border-t border-slate-200 dark:border-slate-700 flex items-center justify-between">
+        <span class="text-xs font-extrabold text-emerald-600 dark:text-emerald-400">👍 {{ req.total_vote }} dukungan</span>
+        {% if req.status == 'Menunggu' %}
+        <form method="POST" action="{{ url_for('santri_vote_request', req_id=req.id) }}">
+          <button type="submit"
+            class="px-3 py-1.5 rounded-xl text-xs font-bold transition
+            {% if req.sudah_vote %} bg-emerald-600 text-white {% else %} bg-white dark:bg-slate-900 border border-emerald-500 text-emerald-600 {% endif %}">
+            {% if req.sudah_vote %}✓ Sudah Vote{% else %}+ Ikut Vote{% endif %}
+          </button>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+    {% else %}
+    <div class="col-span-full text-center py-6 text-xs text-slate-500">Belum ada usulan masakan.</div>
+    {% endfor %}
+  </div>
+</section>
+
+<!-- DAFTAR MENU DAPUR (FILTER 3 KATEGORI) -->
+<section>
+  <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-5">
+    <div>
+      <h2 class="text-2xl font-extrabold">Daftar Menu Dapur</h2>
+      <p class="text-sm text-slate-500">Tersedia {{ recipes|length }} menu siap pilih.</p>
+    </div>
+
+    <form method="GET" action="{{ url_for('santri_dashboard') }}" class="flex gap-2 w-full md:w-auto">
+      {% if kategori_filter %}<input type="hidden" name="kategori" value="{{ kategori_filter }}" />{% endif %}
+      <input type="text" name="q" value="{{ search_query }}" placeholder="Cari nama menu..."
+        class="flex-1 md:w-72 px-4 py-2.5 rounded-xl text-sm border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 outline-none focus:ring-2 focus:ring-emerald-500" />
+      <button type="submit" class="px-4 py-2.5 rounded-xl text-sm font-bold bg-emerald-600 text-white">Cari</button>
+    </form>
+  </div>
+
+  <div class="flex flex-wrap gap-2 mb-6">
+    <a href="{{ url_for('santri_dashboard', q=search_query) }}"
+      class="px-4 py-2 rounded-full text-xs font-bold {% if not kategori_filter %}bg-emerald-600 text-white{% else %}bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700{% endif %}">
+      Semua Kategori
+    </a>
+    {% for k in kategori_list %}
+    <a href="{{ url_for('santri_dashboard', kategori=k, q=search_query) }}"
+      class="px-4 py-2 rounded-full text-xs font-bold {% if kategori_filter == k %}bg-emerald-600 text-white{% else %}bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700{% endif %}">
+      {{ k }}
+    </a>
+    {% endfor %}
+  </div>
+
+  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+    {% for r in recipes %}
+    <article class="bg-white dark:bg-slate-900 rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col">
+      <div class="relative h-40 bg-slate-200 dark:bg-slate-800">
+        <img
+          src="{{ r.gambar_url if r.gambar_url else url_for('recipe_poster', recipe_id=r.id) }}"
+          onerror="this.onerror=null; this.src='{{ url_for('recipe_poster', recipe_id=r.id) }}';"
+          alt="{{ r.nama }}" class="w-full h-full object-cover"
+        />
+        <span class="absolute top-3 left-3 px-2.5 py-1 rounded-full text-[11px] font-bold
+          {% if r.kategori == 'Takjil' %}bg-purple-600 text-white
+          {% elif r.kategori == 'Berkuah' %}bg-sky-600 text-white
+          {% else %}bg-amber-600 text-white{% endif %}">
+          {{ r.kategori }}
+        </span>
+      </div>
+      <div class="p-4">
+        <h3 class="text-base font-extrabold">{{ r.nama }}</h3>
+        {% if r.deskripsi %}
+        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">{{ r.deskripsi }}</p>
+        {% endif %}
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+</section>
+
+<!-- MODAL USULKAN MASAKAN -->
+<div id="modalRequestMenu" class="fixed inset-0 z-50 hidden bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+  <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-md w-full p-6 border border-slate-200 dark:border-slate-800 shadow-2xl">
+    <div class="flex items-center justify-between mb-4">
+      <h3 class="text-lg font-extrabold">🙋 Usulkan Masakan ke Chef</h3>
+      <button onclick="document.getElementById('modalRequestMenu').classList.add('hidden')" class="text-slate-400 text-xl">✕</button>
+    </div>
+
+    <form method="POST" action="{{ url_for('santri_request_menu') }}" class="space-y-4">
+
+      <!-- Input Hidden untuk Menyimpan Nilai Waktu Makan -->
+      <input type="hidden" name="waktu_makan" id="inputWaktuMakan" value="Makan Siang" />
+
+      <!-- Input Nama Masakan Manual -->
+      <div>
+        <label class="block text-xs font-bold mb-1">Nama Masakan Baru (Ketik Bebas)</label>
+        <input type="text" name="nama_custom" placeholder="Contoh: Ayam Geprek Sambal Matah"
+          class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm outline-none focus:ring-2 focus:ring-emerald-500" />
+      </div>
+
+      <!-- Pilihan Menu Terdaftar -->
+      <div>
+        <label class="block text-xs font-bold mb-1">Atau Pilih dari Menu Dapur</label>
+        <select name="recipe_id" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm">
+          <option value="">-- Pilih dari Menu Terdaftar --</option>
+          {% for ar in all_recipes %}
+          <option value="{{ ar.id }}">{{ ar.nama }} ({{ ar.kategori }})</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <!-- Kategori Masakan -->
+      <div>
+        <label class="block text-xs font-bold mb-1">Kategori Masakan</label>
+        <select name="kategori" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm">
+          {% for k in kategori_list %}
+          <option value="{{ k }}">{{ k }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <!-- TOMBOL INTERAKTIF WAKTU MAKAN (Klik untuk Memilih) -->
+      <div>
+        <label class="block text-xs font-bold mb-2">Pilih Waktu Makan</label>
+        <div class="grid grid-cols-3 gap-2">
+          <button type="button" onclick="pilihWaktuMakan('Sarapan', this)"
+            class="btn-waktu-makan py-2.5 px-3 rounded-xl border text-xs font-bold transition flex flex-col items-center justify-center gap-1 border-slate-200 dark:border-slate-700 hover:border-emerald-500">
+            <span class="text-base">🌅</span>
+            <span>Pagi</span>
+          </button>
+
+          <button type="button" onclick="pilihWaktuMakan('Makan Siang', this)"
+            class="btn-waktu-makan active-waktu py-2.5 px-3 rounded-xl border text-xs font-bold transition flex flex-col items-center justify-center gap-1 border-emerald-600 bg-emerald-600 text-white shadow-md">
+            <span class="text-base">☀️</span>
+            <span>Siang</span>
+          </button>
+
+          <button type="button" onclick="pilihWaktuMakan('Makan Malam', this)"
+            class="btn-waktu-makan py-2.5 px-3 rounded-xl border text-xs font-bold transition flex flex-col items-center justify-center gap-1 border-slate-200 dark:border-slate-700 hover:border-emerald-500">
+            <span class="text-base">🌙</span>
+            <span>Malam</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Alasan -->
+      <div>
+        <label class="block text-xs font-bold mb-1">Alasan Singkat (Opsional)</label>
+        <textarea name="alasan" rows="2" placeholder="Contoh: Menu favorit santri piket..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm"></textarea>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" onclick="document.getElementById('modalRequestMenu').classList.add('hidden')" class="px-4 py-2 rounded-xl text-xs bg-slate-100 dark:bg-slate-800">Batal</button>
+        <button type="submit" class="px-5 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white shadow-md">Kirim Usulan</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Toast Notifikasi Live -->
+<div id="liveToast"
+  class="fixed bottom-5 right-5 z-50 hidden max-w-sm px-4 py-3 rounded-2xl bg-emerald-600 text-white text-sm font-bold shadow-2xl flex items-center gap-3">
+  <span class="text-lg">🔔</span>
+  <span id="liveToastText">Menu hari ini baru saja diperbarui oleh Chef!</span>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const API_MENU_URL = "{{ url_for('api_santri_menu_hari_ini') }}";
+  const gridEl = document.getElementById("publishedMenusGrid");
+  const lastSyncEl = document.getElementById("lastSyncTime");
+  const toastEl = document.getElementById("liveToast");
+  const toastTextEl = document.getElementById("liveToastText");
+
+  let lastSignature = null;
+  let toastTimer = null;
+
+  function pilihWaktuMakan(nilai, el) {
+  // 1. Simpan nilai ke input hidden
+  document.getElementById("inputWaktuMakan").value = nilai;
+
+  // 2. Reset tampilan semua tombol waktu makan
+  document.querySelectorAll(".btn-waktu-makan").forEach((btn) => {
+    btn.classList.remove("bg-emerald-600", "text-white", "border-emerald-600", "shadow-md");
+    btn.classList.add("border-slate-200", "dark:border-slate-700");
+  });
+
+  // 3. Beri warna aktif pada tombol yang baru saja diklik
+  el.classList.remove("border-slate-200", "dark:border-slate-700");
+  el.classList.add("bg-emerald-600", "text-white", "border-emerald-600", "shadow-md");
+}
+
+  function escapeHtml(str) {
+    return String(str || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#039;");
+  }
+
+  function showToast(pesan) {
+    toastTextEl.textContent = pesan;
+    toastEl.classList.remove("hidden");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.add("hidden"), 4500);
+  }
+
+  function getSlotIcon(waktu) {
+    if (waktu === "Sarapan") return "🌅";
+    if (waktu === "Makan Siang") return "☀️";
+    return "🌙";
+  }
+
+  function getStatusClass(status) {
+    if (status === "Siap Disajikan") return "bg-emerald-500 text-white";
+    if (status === "Sedang Dimasak") return "bg-amber-500 text-white";
+    return "bg-sky-500 text-white";
+  }
+
+  function getKatClass(kat) {
+    if (kat === "Takjil") return "bg-purple-100 text-purple-700 dark:bg-purple-950/60 dark:text-purple-300";
+    if (kat === "Berkuah") return "bg-sky-100 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300";
+    return "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300";
+  }
+
+  function renderMenus(menus) {
+    if (!menus || menus.length === 0) {
+      gridEl.innerHTML = `
+        <div class="col-span-3 p-10 text-center rounded-2xl bg-white dark:bg-slate-900 border border-dashed border-slate-300 dark:border-slate-700">
+          <div class="text-3xl mb-2">⏳</div>
+          <p class="font-bold text-slate-700 dark:text-slate-200">Chef belum mem-publish menu untuk hari ini.</p>
+        </div>
+      `;
+      return;
+    }
+
+    gridEl.innerHTML = menus.map((item) => {
+      const imgSrc = escapeHtml(item.gambar_url || item.poster_url);
+      const posterSrc = escapeHtml(item.poster_url);
+      const catatanHtml = item.catatan_chef
+        ? `<p class="mt-2.5 text-xs p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 text-amber-900 dark:text-amber-200">
+             <strong>Pesan Chef:</strong> ${escapeHtml(item.catatan_chef)}
+           </p>`
+        : "";
+
+      return `
+        <div class="bg-white dark:bg-slate-900 rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col">
+          <div class="relative h-44 bg-slate-200 dark:bg-slate-800">
+            <img src="${imgSrc}"
+                 onerror="this.onerror=null; this.src='${posterSrc}';"
+                 alt="${escapeHtml(item.recipe_nama)}"
+                 class="w-full h-full object-cover" />
+            <span class="absolute top-3 left-3 px-3 py-1 rounded-full text-xs font-extrabold bg-slate-900/80 text-white backdrop-blur">
+              ${getSlotIcon(item.waktu_makan)} ${escapeHtml(item.waktu_makan)}
+            </span>
+            <span class="absolute top-3 right-3 px-2.5 py-1 rounded-full text-[11px] font-bold ${getStatusClass(item.status)}">
+              ${escapeHtml(item.status)}
+            </span>
+          </div>
+          <div class="p-5 flex-1">
+            <span class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold ${getKatClass(item.kategori)}">
+              ${escapeHtml(item.kategori)}
+            </span>
+            <h2 class="text-lg font-extrabold mt-1.5">${escapeHtml(item.recipe_nama)}</h2>
+            ${catatanHtml}
+          </div>
+        </div>
+      `;
+    }).join("");
+  }
+
+  async function cekMenuTerbaru() {
+    if (document.hidden) return;
+    try {
+      const res = await fetch(API_MENU_URL, { headers: { "Accept": "application/json" }, cache: "no-store" });
+      if (!res.ok || res.redirected) return;
+
+      const data = await res.json();
+      const signature = JSON.stringify(data.menus);
+      lastSyncEl.textContent = new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+
+      if (lastSignature === null) {
+        lastSignature = signature;
+        renderMenus(data.menus);
+      } else if (signature !== lastSignature) {
+        lastSignature = signature;
+        renderMenus(data.menus);
+        showToast("Menu atau status masakan baru saja diperbarui oleh Chef!");
+      }
+    } catch (err) {
+      lastSyncEl.textContent = "Menghubungkan ulang...";
+    }
+  }
+
+  cekMenuTerbaru();
+  setInterval(cekMenuTerbaru, 5000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) cekMenuTerbaru(); });
+</script>
+{% endblock %}

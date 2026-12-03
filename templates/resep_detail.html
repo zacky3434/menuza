@@ -1,0 +1,238 @@
+{% extends "base.html" %}
+{% block title %}{{ recipe.nama }} — Dapur Nusantara{% endblock %}
+
+{% block content %}
+<div class="mb-5 flex flex-wrap items-center justify-between gap-3">
+  <a href="{{ url_for('chef_dashboard') if session.get('role') == 'chef' else url_for('santri_dashboard') }}"
+     class="inline-flex items-center gap-2 text-sm font-bold text-emerald-600 dark:text-emerald-400 hover:underline">
+    ← Kembali ke {{ 'Panel Chef' if session.get('role') == 'chef' else 'Portal Santri' }}
+  </a>
+
+  {% if session.get('role') == 'chef' %}
+  <div class="flex gap-2">
+    <button onclick="document.getElementById('modalEditResep').classList.remove('hidden')"
+      class="px-4 py-2 rounded-xl text-xs font-bold bg-amber-500 hover:bg-amber-600 text-white">
+      ✏️ Edit / Upload Foto
+    </button>
+    <form method="POST" action="{{ url_for('hapus_resep', recipe_id=r.id) }}" onsubmit="return confirm('Yakin ingin menghapus menu ini?');">
+    <button type="submit" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-rose-600 text-white">
+        🗑 Hapus
+    </button>
+  </form>
+  </div>
+  {% endif %}
+</div>
+
+<div class="bg-white dark:bg-slate-900 rounded-3xl overflow-hidden border border-slate-200 dark:border-slate-800 shadow-lg">
+  <div class="relative h-64 sm:h-80 bg-slate-200 dark:bg-slate-800">
+    <img
+      src="{{ recipe.gambar_url if recipe.gambar_url else url_for('recipe_poster', recipe_id=recipe.id) }}"
+      onerror="this.onerror=null; this.src='{{ url_for('recipe_poster', recipe_id=recipe.id) }}';"
+      alt="{{ recipe.nama }}" class="w-full h-full object-cover"
+    />
+    <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-transparent flex items-end p-6 sm:p-8">
+      <div class="text-white">
+        <div class="flex flex-wrap gap-2 mb-2">
+          <span class="px-3 py-1 rounded-full text-xs font-bold bg-emerald-500">{{ recipe.pulau }}</span>
+          <span class="px-3 py-1 rounded-full text-xs font-semibold bg-white/20 backdrop-blur">📍 {{ recipe.daerah }}</span>
+          <span class="px-3 py-1 rounded-full text-xs font-semibold bg-white/20 backdrop-blur">🏷 {{ recipe.kategori }}</span>
+        </div>
+        <h1 class="text-3xl sm:text-4xl font-extrabold">{{ recipe.nama }}</h1>
+        <div class="flex gap-4 text-xs sm:text-sm text-slate-200 mt-2">
+          <span>⏱ Waktu Masak: <strong>{{ recipe.waktu_masak }}</strong></span>
+          <span>🍽 Standar Resep: <strong>{{ recipe.porsi }}</strong></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {% if scheduled %}
+  <div class="px-6 sm:px-8 py-3.5 bg-amber-50 dark:bg-amber-950/40 border-b border-amber-200 dark:border-amber-900 flex flex-wrap items-center gap-3 text-sm">
+    <span class="font-extrabold text-amber-700 dark:text-amber-400">🔔 Masuk Jadwal Hari Ini:</span>
+    {% for s in scheduled %}
+      <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-200 dark:bg-amber-900 text-amber-900 dark:text-amber-200">
+        {{ s.waktu_makan }} • {{ s.status }}
+        {% if session.get('role') == 'chef' %}
+          ({{ 'Published' if s.is_published else 'Draft' }})
+        {% endif %}
+      </span>
+      {% if s.catatan_chef %}
+        <span class="text-xs text-slate-600 dark:text-slate-300">"{{ s.catatan_chef }}"</span>
+      {% endif %}
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <div class="p-6 sm:p-8">
+    <p class="text-slate-600 dark:text-slate-300 leading-relaxed mb-8">{{ recipe.deskripsi }}</p>
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+      <!-- Daftar Bahan + Kalkulator Takaran Otomatis -->
+      <div class="lg:col-span-5 bg-slate-50 dark:bg-slate-800/50 rounded-2xl p-6 border border-slate-200 dark:border-slate-800 h-fit">
+        <div class="flex items-center justify-between gap-2 mb-3">
+          <h2 class="text-lg font-extrabold">🧺 Bahan-Bahan</h2>
+          <span class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300">
+            <span id="labelPorsiAktif">{{ base_porsi }}</span> Porsi
+          </span>
+        </div>
+
+        <!-- Kalkulator Skala Porsi Santri -->
+        <div class="mb-5 p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
+          <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-2">
+            ⚖️ Kalkulator Porsi Dapur (Jumlah Santri):
+          </label>
+          <div class="flex items-center gap-2 mb-2.5">
+            <input type="number" id="inputPorsi" min="1" max="1000" value="{{ base_porsi }}"
+              class="w-24 px-3 py-1.5 rounded-lg text-sm font-bold border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 outline-none focus:ring-2 focus:ring-emerald-500" />
+            <span class="text-xs text-slate-500">porsi</span>
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            {% for preset in [base_porsi, 25, 50, 100, 200] %}
+            <button type="button" onclick="setPorsi({{ preset }})"
+              class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-100 hover:bg-emerald-600 hover:text-white dark:bg-slate-800 transition">
+              {{ preset }} porsi
+            </button>
+            {% endfor %}
+          </div>
+        </div>
+
+        <ul class="space-y-2.5" id="daftarBahan">
+          {% for item in bahan_list %}
+          <li>
+            <label class="flex items-start gap-3 cursor-pointer text-sm">
+              <input type="checkbox" class="mt-1 w-4 h-4 rounded accent-emerald-600 peer" />
+              <span class="bahan-text peer-checked:line-through peer-checked:text-slate-400 transition" data-original="{{ item }}">{{ item }}</span>
+            </label>
+          </li>
+          {% endfor %}
+        </ul>
+      </div>
+
+      <!-- Langkah Memasak -->
+      <div class="lg:col-span-7">
+        <h2 class="text-lg font-extrabold mb-4">🔥 Cara Memasak</h2>
+        <ol class="space-y-4">
+          {% for step in langkah_list %}
+          <li class="flex gap-4">
+            <span class="w-8 h-8 shrink-0 rounded-xl bg-emerald-600 text-white font-extrabold text-sm flex items-center justify-center shadow">
+              {{ loop.index }}
+            </span>
+            <p class="text-sm sm:text-base text-slate-700 dark:text-slate-200 leading-relaxed pt-1">{{ step }}</p>
+          </li>
+          {% endfor %}
+        </ol>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% if session.get('role') == 'chef' %}
+<div id="modalEditResep" class="fixed inset-0 z-50 hidden bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+  <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 border border-slate-200 dark:border-slate-800 shadow-2xl">
+    <div class="flex items-center justify-between mb-4">
+      <h3 class="text-lg font-extrabold">✏️ Edit Resep: {{ recipe.nama }}</h3>
+      <button onclick="document.getElementById('modalEditResep').classList.add('hidden')" class="text-slate-400 text-xl">✕</button>
+    </div>
+    <form method="POST" action="{{ url_for('edit_resep', recipe_id=recipe.id) }}" enctype="multipart/form-data" class="space-y-4">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <label class="block text-xs font-bold mb-1">Nama Masakan</label>
+          <input type="text" name="nama" value="{{ recipe.nama }}" required class="w-full px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold mb-1">Daerah Asal</label>
+          <input type="text" name="daerah" value="{{ recipe.daerah }}" required class="w-full px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold mb-1">Pulau</label>
+          <select name="pulau" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm">
+            {% for p in pulau_list %}<option value="{{ p }}" {% if recipe.pulau == p %}selected{% endif %}>{{ p }}</option>{% endfor %}
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-bold mb-1">Kategori</label>
+          <select name="kategori" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm">
+            {% for k in kategori_list %}<option value="{{ k }}" {% if recipe.kategori == k %}selected{% endif %}>{{ k }}</option>{% endfor %}
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-bold mb-1">Waktu Masak</label>
+          <input type="text" name="waktu_masak" value="{{ recipe.waktu_masak }}" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold mb-1">Porsi Standar</label>
+          <input type="text" name="porsi" value="{{ recipe.porsi }}" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+        <div>
+          <label class="block text-xs font-bold mb-1">Upload Foto Baru</label>
+          <input type="file" name="gambar_file" accept=".png,.jpg,.jpeg,.webp" class="w-full text-xs" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold mb-1">Atau Ganti URL Gambar</label>
+          <input type="url" name="gambar_url" value="{{ recipe.gambar_url }}" class="w-full px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs" />
+        </div>
+      </div>
+
+      <div>
+        <label class="block text-xs font-bold mb-1">Deskripsi</label>
+        <textarea name="deskripsi" rows="2" required class="w-full px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm">{{ recipe.deskripsi }}</textarea>
+      </div>
+      <div>
+        <label class="block text-xs font-bold mb-1">Bahan (1 per baris)</label>
+        <textarea name="bahan" rows="5" required class="w-full px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm">{{ recipe.bahan }}</textarea>
+      </div>
+      <div>
+        <label class="block text-xs font-bold mb-1">Langkah (1 per baris)</label>
+        <textarea name="langkah" rows="5" required class="w-full px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm">{{ recipe.langkah }}</textarea>
+      </div>
+      <div class="flex justify-end gap-2">
+        <button type="button" onclick="document.getElementById('modalEditResep').classList.add('hidden')" class="px-4 py-2 rounded-xl text-sm bg-slate-100 dark:bg-slate-800">Batal</button>
+        <button type="submit" class="px-5 py-2 rounded-xl text-sm font-bold bg-amber-500 text-white">Simpan Perubahan</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const BASE_PORSI = {{ base_porsi }};
+  const inputPorsi = document.getElementById("inputPorsi");
+  const labelPorsi = document.getElementById("labelPorsiAktif");
+
+  function formatAngka(num) {
+    const rounded = Math.round(num * 100) / 100;
+    return rounded.toString().replace(".", ",");
+  }
+
+  function updateTakaran(targetPorsi) {
+    const ratio = targetPorsi / BASE_PORSI;
+    labelPorsi.textContent = targetPorsi;
+
+    document.querySelectorAll(".bahan-text").forEach((el) => {
+      const original = el.dataset.original;
+      // Ubah angka di awal baris (misal: "1,5 liter", "500 gr", "2 batang")
+      const scaled = original.replace(/^(\d+(?:[.,]\d+)?)/, (match) => {
+        const val = parseFloat(match.replace(",", "."));
+        if (isNaN(val)) return match;
+        return formatAngka(val * ratio);
+      });
+      el.textContent = scaled;
+    });
+  }
+
+  function setPorsi(val) {
+    inputPorsi.value = val;
+    updateTakaran(val);
+  }
+
+  inputPorsi.addEventListener("input", () => {
+    const val = parseFloat(inputPorsi.value);
+    if (val > 0) updateTakaran(val);
+  });
+</script>
+{% endblock %}

@@ -1,0 +1,392 @@
+{% extends "base.html" %}
+{% block title %}Panel Chef — Dapur PeTIK{% endblock %}
+
+{% block content %}
+<!-- JADWAL HARI INI -->
+<section class="mb-10">
+  <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+    <div>
+      <span class="inline-block px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300 mb-2">
+        👨‍🍳 Kontrol Dapur 1-Klik • {{ today_str }}
+      </span>
+      <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight">Menu Masakan Hari Ini</h1>
+      <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">
+        Kelola status masak, catat pesan cepat, dan pindahkan jam makan dalam 1 klik.
+      </p>
+    </div>
+
+    <div class="flex flex-wrap gap-2.5">
+      {% if draft_count > 0 %}
+      <form method="POST" action="{{ url_for('chef_publish_all') }}">
+        <button type="submit"
+          class="px-4 py-2.5 rounded-xl font-bold text-sm text-white bg-emerald-600 hover:bg-emerald-700 shadow-md transition">
+          📢 Publish Semua ({{ draft_count }} Draft)
+        </button>
+      </form>
+      {% endif %}
+      <a href="{{ url_for('referensi_menu') }}"
+        class="px-4 py-2.5 rounded-xl font-bold text-sm text-white bg-sky-600 hover:bg-sky-700 shadow-md transition">
+        📚 Ambil dari Referensi API
+      </a>
+      <button onclick="openModal('modalTambahResep')"
+        class="px-4 py-2.5 rounded-xl font-bold text-sm text-white bg-slate-800 hover:bg-slate-700 dark:bg-slate-700 shadow-md transition">
+        + Tambah Menu
+      </button>
+    </div>
+  </div>
+
+  <!-- KARTU JADWAL MENU HARI INI -->
+  <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+    {% for item in daily_menus %}
+    <div class="bg-white dark:bg-slate-900 rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between">
+      <div>
+        <!-- Gambar & Switcher Jam Makan -->
+        <div class="relative h-44 bg-slate-200 dark:bg-slate-800">
+          <img
+            src="{{ item.gambar_url if item.gambar_url else url_for('recipe_poster', recipe_id=item.recipe_id) }}"
+            onerror="this.onerror=null; this.src='{{ url_for('recipe_poster', recipe_id=item.recipe_id) }}';"
+            alt="{{ item.recipe_nama }}" class="w-full h-full object-cover"
+          />
+
+          {% if item.is_published %}
+          <span class="absolute top-3 right-3 px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-emerald-600 text-white shadow">
+            📢 LIVE DI SANTRI
+          </span>
+          {% else %}
+          <span class="absolute top-3 right-3 px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-amber-500 text-white shadow">
+            📝 DRAFT
+          </span>
+          {% endif %}
+
+          <!-- Switcher Jam Makan 1-Klik -->
+          <div class="absolute bottom-3 left-3 flex items-center gap-1 bg-black/55 backdrop-blur-md p-1 rounded-2xl border border-white/10 shadow-lg">
+            <form method="POST" action="{{ url_for('chef_ganti_slot', menu_id=item.id) }}" class="inline">
+              <input type="hidden" name="waktu_makan" value="Sarapan" />
+              <button type="submit" title="Pindahkan ke Pagi"
+                class="px-2.5 py-1 rounded-xl text-[11px] font-extrabold transition flex items-center gap-1
+                {% if item.waktu_makan == 'Sarapan' %} bg-purple-600 text-white shadow {% else %} text-slate-300 hover:text-white {% endif %}">
+                <span>🌅</span><span>Pagi</span>
+              </button>
+            </form>
+            <form method="POST" action="{{ url_for('chef_ganti_slot', menu_id=item.id) }}" class="inline">
+              <input type="hidden" name="waktu_makan" value="Makan Siang" />
+              <button type="submit" title="Pindahkan ke Siang"
+                class="px-2.5 py-1 rounded-xl text-[11px] font-extrabold transition flex items-center gap-1
+                {% if item.waktu_makan == 'Makan Siang' %} bg-sky-500 text-white shadow {% else %} text-slate-300 hover:text-white {% endif %}">
+                <span>☀️</span><span>Siang</span>
+              </button>
+            </form>
+            <form method="POST" action="{{ url_for('chef_ganti_slot', menu_id=item.id) }}" class="inline">
+              <input type="hidden" name="waktu_makan" value="Makan Malam" />
+              <button type="submit" title="Pindahkan ke Malam"
+                class="px-2.5 py-1 rounded-xl text-[11px] font-extrabold transition flex items-center gap-1
+                {% if item.waktu_makan == 'Makan Malam' %} bg-amber-500 text-white shadow {% else %} text-slate-300 hover:text-white {% endif %}">
+                <span>🌙</span><span>Malam</span>
+              </button>
+            </form>
+          </div>
+        </div>
+
+        <div class="p-4 space-y-3">
+          <div>
+            <span class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold
+              {% if item.kategori == 'Takjil' %}bg-purple-100 text-purple-700 dark:bg-purple-950/60 dark:text-purple-300
+              {% elif item.kategori == 'Berkuah' %}bg-sky-100 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300
+              {% else %}bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300{% endif %}">
+              {{ item.kategori }}
+            </span>
+            <h2 class="text-lg font-extrabold mt-1">{{ item.recipe_nama }}</h2>
+            {% if item.catatan_chef %}
+            <p class="mt-2 text-xs px-2.5 py-1.5 rounded-lg bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200">
+              💬 {{ item.catatan_chef }}
+            </p>
+            {% endif %}
+          </div>
+
+          <!-- Status Masak (1-Klik) -->
+          <div>
+            <div class="text-[11px] font-bold text-slate-400 mb-1.5">Status Masak:</div>
+            <form method="POST" action="{{ url_for('chef_update_status', menu_id=item.id) }}" class="grid grid-cols-3 gap-1.5">
+              {% for st, short_lbl in [('Direncanakan', 'Rencana'), ('Sedang Dimasak', 'Dimasak'), ('Siap Disajikan', 'Siap!')] %}
+              <button type="submit" name="status" value="{{ st }}"
+                class="py-1.5 px-1 rounded-lg text-[11px] font-bold transition
+                {% if item.status == st %}
+                  {% if st == 'Siap Disajikan' %}bg-emerald-600 text-white shadow
+                  {% elif st == 'Sedang Dimasak' %}bg-amber-500 text-white shadow
+                  {% else %}bg-sky-600 text-white shadow{% endif %}
+                {% else %}
+                  bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300
+                {% endif %}">
+                {{ short_lbl }}
+              </button>
+              {% endfor %}
+            </form>
+          </div>
+
+          <!-- Pesan Cepat -->
+          <div>
+            <div class="text-[11px] font-bold text-slate-400 mb-1">Pesan Cepat:</div>
+            <form method="POST" action="{{ url_for('chef_quick_note', menu_id=item.id) }}" class="flex flex-wrap gap-1">
+              {% for preset in ['Silakan ambil di dapur', 'Harap antre tertib', 'Lauk ambil secukupnya', ''] %}
+              <button type="submit" name="catatan" value="{{ preset }}"
+                class="px-2 py-1 rounded-md text-[10px] font-semibold bg-slate-100 hover:bg-amber-100 dark:bg-slate-800 dark:hover:bg-amber-900/50 transition">
+                {{ preset if preset else '✕ Hapus' }}
+              </button>
+              {% endfor %}
+            </form>
+          </div>
+        </div>
+      </div>
+
+      <div class="p-4 pt-0">
+        <div class="pt-3 border-t border-slate-100 dark:border-slate-800 grid grid-cols-2 gap-2">
+          <form method="POST" action="{{ url_for('chef_toggle_publish', menu_id=item.id) }}">
+            {% if item.is_published %}
+            <button type="submit" class="w-full py-2 rounded-xl text-xs font-bold bg-amber-100 text-amber-800 hover:bg-amber-200 dark:bg-amber-950/60 dark:text-amber-300">
+              🔒 Tarik Draft
+            </button>
+            {% else %}
+            <button type="submit" class="w-full py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 shadow">
+              📢 Publish
+            </button>
+            {% endif %}
+          </form>
+          <button type="button" onclick="pilihSlotAktif('{{ item.waktu_makan }}', true)"
+            class="py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700">
+            🔄 Ganti Menu
+          </button>
+        </div>
+      </div>
+    </div>
+    {% else %}
+    <div class="col-span-3 p-8 text-center rounded-2xl bg-white dark:bg-slate-900 border border-dashed border-slate-300 dark:border-slate-700">
+      <p class="text-slate-500">Belum ada jadwal hari ini. Tekan tombol publish pada menu di bawah!</p>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+<!-- PUBLISH MASAKAN SELANJUTNYA -->
+<section id="pilihMasakanCepat" class="mb-10 scroll-mt-20">
+  <div class="p-4 sm:p-5 rounded-3xl bg-gradient-to-r from-amber-500 to-orange-600 text-white shadow-lg mb-6">
+    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div>
+        <div class="text-xs font-bold uppercase tracking-wider text-amber-100">Publish Cepat 1-Klik</div>
+        <h2 class="text-xl sm:text-2xl font-extrabold mt-0.5">
+          Tekan Masakan Selanjutnya untuk: <span id="teksSlotAktif" class="underline decoration-2">{{ next_slot }}</span>
+        </h2>
+      </div>
+
+      <div class="flex flex-wrap gap-2 bg-black/20 p-1.5 rounded-2xl">
+        {% for slot, icon in [('Sarapan', '🌅'), ('Makan Siang', '☀️'), ('Makan Malam', '🌙')] %}
+        <button type="button" data-slot="{{ slot }}" onclick="pilihSlotAktif('{{ slot }}', false)"
+          class="slot-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition
+          {% if next_slot == slot %} bg-white text-orange-600 shadow {% else %} text-white hover:bg-white/15 {% endif %}">
+          {{ icon }} {{ slot }}
+        </button>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Filter Kategori -->
+  <div class="flex flex-wrap gap-2 mb-5">
+    <a href="{{ url_for('chef_dashboard') }}#pilihMasakanCepat"
+      class="px-4 py-2 rounded-full text-xs font-bold transition {% if not kategori_filter %}bg-emerald-600 text-white shadow{% else %}bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700{% endif %}">
+      Semua Kategori
+    </a>
+    {% for k in kategori_list %}
+    <a href="{{ url_for('chef_dashboard', kategori=k) }}#pilihMasakanCepat"
+      class="px-4 py-2 rounded-full text-xs font-bold transition {% if kategori_filter == k %}bg-emerald-600 text-white shadow{% else %}bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700{% endif %}">
+      {{ k }}
+    </a>
+    {% endfor %}
+  </div>
+
+  <!-- Grid Menu Terdaftar -->
+  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+    {% for r in recipes %}
+    <article class="group bg-white dark:bg-slate-900 rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 shadow-sm hover:shadow-xl hover:border-emerald-500 transition flex flex-col justify-between">
+      <div>
+        <div class="relative h-40 bg-slate-200 dark:bg-slate-800 overflow-hidden">
+          <img
+            src="{{ r.gambar_url if r.gambar_url else url_for('recipe_poster', recipe_id=r.id) }}"
+            onerror="this.onerror=null; this.src='{{ url_for('recipe_poster', recipe_id=r.id) }}';"
+            alt="{{ r.nama }}" class="w-full h-full object-cover group-hover:scale-105 transition duration-300"
+          />
+          <span class="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-full text-[11px] font-bold
+            {% if r.kategori == 'Takjil' %}bg-purple-600 text-white
+            {% elif r.kategori == 'Berkuah' %}bg-sky-600 text-white
+            {% else %}bg-amber-600 text-white{% endif %}">
+            {{ r.kategori }}
+          </span>
+
+          <form method="POST" action="{{ url_for('hapus_resep', recipe_id=r.id) }}"
+            onsubmit="return confirm('Yakin ingin menghapus menu {{ r.nama }}?');" class="absolute top-2.5 right-2.5">
+            <button type="submit" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white shadow">
+              🗑 Hapus
+            </button>
+          </form>
+        </div>
+
+        <div class="p-4">
+          <h3 class="text-lg font-extrabold">{{ r.nama }}</h3>
+          {% if r.deskripsi %}
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-1 line-clamp-2">{{ r.deskripsi }}</p>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="p-4 pt-0">
+        <form method="POST" action="{{ url_for('chef_quick_publish', recipe_id=r.id) }}">
+          <input type="hidden" name="waktu_makan" class="input-slot-aktif" value="{{ next_slot }}" />
+          <button type="submit"
+            class="w-full py-2.5 px-3 rounded-xl text-xs font-extrabold text-white bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] shadow transition">
+            📢 Publish ke <span class="label-slot-btn">{{ next_slot }}</span>
+          </button>
+        </form>
+      </div>
+    </article>
+    {% else %}
+    <div class="col-span-full py-8 text-center text-slate-500">
+      Belum ada resep dalam kategori ini.
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+<!-- USULAN MASAKAN DARI SANTRI -->
+<section class="bg-white dark:bg-slate-900 rounded-3xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm mb-10">
+  <div class="mb-4">
+    <h2 class="text-xl font-extrabold">🗳️ Usulan Masakan dari Santri</h2>
+    <p class="text-xs text-slate-500">Tekan <strong>Publish Langsung</strong> untuk menayangkan usulan santri ke jadwal harian.</p>
+  </div>
+  <div class="overflow-x-auto">
+    <table class="w-full text-sm text-left">
+      <thead class="text-xs uppercase text-slate-500 border-b border-slate-200 dark:border-slate-800">
+        <tr>
+          <th class="py-3 pr-4">Masakan</th>
+          <th class="py-3 px-4">Waktu</th>
+          <th class="py-3 px-4">Pengusul</th>
+          <th class="py-3 px-4 text-center">Vote</th>
+          <th class="py-3 pl-4 text-right">Aksi 1-Klik</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+        {% for req in santri_requests %}
+        <tr>
+          <td class="py-3 pr-4 font-bold">
+            {{ req.recipe_nama }}
+            <span class="block text-[11px] font-normal text-slate-500">{{ req.kategori }}</span>
+          </td>
+          <td class="py-3 px-4 text-xs font-semibold">{{ req.waktu_makan }}</td>
+          <td class="py-3 px-4 text-xs">{{ req.pengusul }}</td>
+          <td class="py-3 px-4 text-center">
+            <span class="px-2.5 py-1 rounded-full text-xs font-extrabold bg-purple-100 text-purple-700 dark:bg-purple-950/60 dark:text-purple-300">👍 {{ req.total_vote }}</span>
+          </td>
+          <td class="py-3 pl-4 text-right">
+            {% if req.status == 'Menunggu' %}
+            <div class="inline-flex gap-1.5">
+              <form method="POST" action="{{ url_for('chef_handle_request', req_id=req.id, action='publish_langsung') }}">
+                <button type="submit" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white">
+                  📢 Publish Langsung
+                </button>
+              </form>
+              <form method="POST" action="{{ url_for('chef_handle_request', req_id=req.id, action='tolak') }}">
+                <button type="submit" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-rose-100 text-rose-700 hover:bg-rose-200 dark:bg-rose-950/50 dark:text-rose-300">
+                  ✕
+                </button>
+              </form>
+            </div>
+            {% else %}
+            <span class="px-2.5 py-1 rounded-full text-xs font-bold {% if req.status == 'Disetujui' %}bg-emerald-100 text-emerald-700{% else %}bg-rose-100 text-rose-700{% endif %}">
+              {{ req.status }}
+            </span>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="5" class="py-6 text-center text-slate-500">
+            Belum ada usulan masakan dari santri.
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- MODAL TAMBAH MENU -->
+<div id="modalTambahResep" class="fixed inset-0 z-50 hidden bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+  <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-md w-full p-6 border border-slate-200 dark:border-slate-800 shadow-2xl">
+    <div class="flex items-center justify-between mb-4">
+      <h3 class="text-lg font-extrabold">🍲 Tambah Menu Masakan</h3>
+      <button onclick="closeModal('modalTambahResep')" class="text-slate-400 text-xl">✕</button>
+    </div>
+    <form method="POST" action="{{ url_for('tambah_resep') }}" class="space-y-4">
+      <div>
+        <label class="block text-xs font-bold mb-1">Nama Masakan *</label>
+        <input type="text" name="nama" required placeholder="Contoh: Kolak Pisang / Soto Ayam"
+          class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm outline-none focus:ring-2 focus:ring-emerald-500" />
+      </div>
+
+      <div>
+        <label class="block text-xs font-bold mb-1">Kategori *</label>
+        <select name="kategori" required
+          class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm">
+          <option value="Takjil">Takjil</option>
+          <option value="Berkuah">Berkuah</option>
+          <option value="Tidak Berkuah">Tidak Berkuah</option>
+        </select>
+      </div>
+
+      <div>
+        <label class="block text-xs font-bold mb-1">URL Gambar (Opsional)</label>
+        <input type="url" name="gambar_url" placeholder="https://... (kosongkan untuk gambar otomatis)"
+          class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
+      </div>
+
+      <div>
+        <label class="block text-xs font-bold mb-1">Deskripsi Singkat (Opsional)</label>
+        <textarea name="deskripsi" rows="2" placeholder="Keterangan singkat masakan..."
+          class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm"></textarea>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" onclick="closeModal('modalTambahResep')" class="px-4 py-2 rounded-xl text-sm bg-slate-100 dark:bg-slate-800">Batal</button>
+        <button type="submit" class="px-5 py-2 rounded-xl text-sm font-bold bg-emerald-600 hover:bg-emerald-700 text-white">Simpan Menu</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  function openModal(id) { document.getElementById(id)?.classList.remove("hidden"); }
+  function closeModal(id) { document.getElementById(id)?.classList.add("hidden"); }
+
+  function pilihSlotAktif(slot, scrollKeKatalog) {
+    const teksSlot = document.getElementById("teksSlotAktif");
+    if (teksSlot) teksSlot.textContent = slot;
+
+    document.querySelectorAll(".slot-btn").forEach((btn) => {
+      if (btn.dataset.slot === slot) {
+        btn.classList.add("bg-white", "text-orange-600", "shadow");
+        btn.classList.remove("text-white", "hover:bg-white/15");
+      } else {
+        btn.classList.remove("bg-white", "text-orange-600", "shadow");
+        btn.classList.add("text-white", "hover:bg-white/15");
+      }
+    });
+
+    document.querySelectorAll(".input-slot-aktif").forEach((inp) => (inp.value = slot));
+    document.querySelectorAll(".label-slot-btn").forEach((lbl) => (lbl.textContent = slot));
+
+    if (scrollKeKatalog) {
+      document.getElementById("pilihMasakanCepat")?.scrollIntoView({ behavior: "smooth" });
+    }
+  }
+</script>
+{% endblock %}
