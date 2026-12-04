@@ -1,0 +1,414 @@
+{% extends "base.html" %}
+{% block title %}Panel Chef — Dapur PeTIK{% endblock %}
+
+{% block content %}
+<!-- 1. JADWAL MENU HARI INI -->
+<section class="mb-10">
+  <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+    <div>
+      <span class="inline-block px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300 mb-2">
+        👨‍🍳 Miftah (Chef PeTIK) • <span class="realtime-clock">Memuat Waktu...</span>
+      </span>
+      <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight">Menu Masakan Hari Ini</h1>
+    </div>
+
+    {% if draft_count > 0 %}
+    <form method="POST" action="{{ url_for('chef_publish_all') }}">
+      <button type="submit"
+        class="px-4 py-2.5 rounded-xl font-bold text-sm text-white bg-emerald-600 hover:bg-emerald-700 shadow-md transition">
+        📢 Publish Semua ({{ draft_count }} Draft)
+      </button>
+    </form>
+    {% endif %}
+  </div>
+
+  <!-- KARTU JADWAL HARI INI -->
+  <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+    {% for item in daily_menus %}
+    <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between">
+      <div>
+        <div class="flex items-center justify-between gap-2 mb-3">
+          <!-- Switcher Jam Makan (AJAX Form) -->
+          <div class="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700">
+            <form method="POST" action="{{ url_for('chef_ganti_slot', menu_id=item.id) }}" class="inline ajax-form">
+              <input type="hidden" name="waktu_makan" value="Sarapan" />
+              <button type="submit" data-slot="Sarapan" class="btn-slot px-2 py-1 rounded-lg text-[11px] font-extrabold {% if item.waktu_makan == 'Sarapan' %} bg-purple-600 text-white {% else %} text-slate-500 {% endif %}">
+                🌅 Pagi
+              </button>
+            </form>
+            <form method="POST" action="{{ url_for('chef_ganti_slot', menu_id=item.id) }}" class="inline ajax-form">
+              <input type="hidden" name="waktu_makan" value="Makan Siang" />
+              <button type="submit" data-slot="Makan Siang" class="btn-slot px-2 py-1 rounded-lg text-[11px] font-extrabold {% if item.waktu_makan == 'Makan Siang' %} bg-sky-500 text-white {% else %} text-slate-500 {% endif %}">
+                ☀️ Siang
+              </button>
+            </form>
+            <form method="POST" action="{{ url_for('chef_ganti_slot', menu_id=item.id) }}" class="inline ajax-form">
+              <input type="hidden" name="waktu_makan" value="Makan Malam" />
+              <button type="submit" data-slot="Makan Malam" class="btn-slot px-2 py-1 rounded-lg text-[11px] font-extrabold {% if item.waktu_makan == 'Makan Malam' %} bg-amber-500 text-white {% else %} text-slate-500 {% endif %}">
+                🌙 Malam
+              </button>
+            </form>
+          </div>
+
+          {% if item.is_published %}
+          <span class="px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-emerald-600 text-white">LIVE</span>
+          {% else %}
+          <span class="px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-amber-500 text-white">DRAFT</span>
+          {% endif %}
+        </div>
+
+        <div class="flex items-center justify-between gap-2">
+          <span class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold
+            {% if item.kategori == 'Takjil' %}bg-purple-100 text-purple-700 dark:bg-purple-950/60 dark:text-purple-300
+            {% elif item.kategori == 'Berkuah' %}bg-sky-100 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300
+            {% else %}bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300{% endif %}">
+            {{ item.kategori }}
+          </span>
+
+          <!-- 1-KLIK DIARAHKAN LANGSUNG KE REFERENSI MENU -->
+          <a href="#pilihMasakanCepat"
+            class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-sky-50 text-sky-600 hover:bg-sky-100 dark:bg-sky-950/50 dark:text-sky-300 transition flex items-center gap-1">
+            <span>🔄</span> <span>Ganti Menu</span>
+          </a>
+        </div>
+
+        <h2 class="text-xl font-extrabold mt-1.5">{{ item.recipe_nama }}</h2>
+
+        {% if item.catatan_chef %}
+        <p class="mt-2 text-xs p-2 rounded-lg bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200">
+          💬 {{ item.catatan_chef }}
+        </p>
+        {% endif %}
+
+        <!-- Status Masak (AJAX Form) -->
+        <div class="mt-3">
+          <div class="text-[10px] font-bold text-slate-400 mb-1">Status Masak:</div>
+          <form method="POST" action="{{ url_for('chef_update_status', menu_id=item.id) }}" class="grid grid-cols-3 gap-1 ajax-form">
+            {% for st, short_lbl in [('Direncanakan', 'Rencana'), ('Sedang Dimasak', 'Dimasak'), ('Siap Disajikan', 'Siap!')] %}
+            <button type="submit" name="status" value="{{ st }}"
+              class="btn-status py-1.5 rounded-lg text-[10px] font-bold {% if item.status == st %} bg-emerald-600 text-white {% else %} bg-slate-100 text-slate-600 dark:bg-slate-800 {% endif %}">
+              {{ short_lbl }}
+            </button>
+            {% endfor %}
+          </form>
+        </div>
+      </div>
+
+      <div class="pt-4 mt-3 border-t border-slate-100 dark:border-slate-800">
+        <form method="POST" action="{{ url_for('chef_toggle_publish', menu_id=item.id) }}">
+          {% if item.is_published %}
+          <button type="submit" class="w-full py-2 rounded-xl text-xs font-bold bg-amber-100 text-amber-800">🔒 Tarik Draft</button>
+          {% else %}
+          <button type="submit" class="w-full py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white">📢 Publish</button>
+          {% endif %}
+        </form>
+      </div>
+    </div>
+    {% else %}
+    <div class="col-span-3 p-8 text-center rounded-2xl bg-white dark:bg-slate-900 border border-dashed border-slate-300 dark:border-slate-700">
+      <p class="text-slate-500 text-sm">Belum ada menu harian yang dikonfigurasi hari ini.</p>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+<!-- 2. TAMBAH MENU BARU -->
+<section class="mb-10">
+  <div class="p-5 sm:p-6 rounded-3xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4">
+    <div>
+      <h3 class="font-extrabold text-lg text-slate-800 dark:text-slate-100">Tambah Menu Dapur Baru</h3>
+      <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Tambah menu baru ke koleksi resep dapur secara manual tanpa gambar.</p>
+    </div>
+    <button onclick="openModal('modalTambahResep')"
+      class="w-full sm:w-auto px-5 py-3 rounded-2xl font-extrabold text-sm text-white bg-emerald-600 hover:bg-emerald-700 shadow-md transition flex items-center justify-center gap-2 shrink-0">
+      <span>➕</span>
+      <span>Tambah Menu Baru</span>
+    </button>
+  </div>
+</section>
+
+<!-- 3. USULAN MASAKAN DARI SANTRI -->
+<section class="bg-white dark:bg-slate-900 rounded-3xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm mb-10">
+  <div class="mb-4">
+    <h2 class="text-xl font-extrabold">🗳️ Usulan Masakan dari Santri</h2>
+    <p class="text-xs text-slate-500">Tekan <strong>Publish Langsung</strong> untuk menayangkan usulan santri ke jadwal harian.</p>
+  </div>
+  <div class="overflow-x-auto">
+    <table class="w-full text-sm text-left">
+      <thead class="text-xs uppercase text-slate-500 border-b border-slate-200 dark:border-slate-800">
+        <tr>
+          <th class="py-3 pr-4">Masakan</th>
+          <th class="py-3 px-4">Waktu</th>
+          <th class="py-3 px-4">Pengusul</th>
+          <th class="py-3 px-4 text-center">Vote</th>
+          <th class="py-3 pl-4 text-right">Aksi 1-Klik</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+        {% for req in santri_requests %}
+        <tr>
+          <td class="py-3 pr-4 font-bold">
+            {{ req.recipe_nama }}
+            <span class="block text-[11px] font-normal text-slate-500">{{ req.kategori }}</span>
+          </td>
+          <td class="py-3 px-4 text-xs font-semibold">{{ req.waktu_makan }}</td>
+          <td class="py-3 px-4 text-xs font-bold text-emerald-600 dark:text-emerald-400">{{ req.pengusul }}</td>
+          <td class="py-3 px-4 text-center">
+            <span class="px-2.5 py-1 rounded-full text-xs font-extrabold bg-purple-100 text-purple-700 dark:bg-purple-950/60 dark:text-purple-300">👍 {{ req.total_vote }}</span>
+          </td>
+          <td class="py-3 pl-4 text-right">
+            {% if req.status == 'Menunggu' %}
+            <div class="inline-flex gap-1.5">
+              <form method="POST" action="{{ url_for('chef_handle_request', req_id=req.id, action='publish_langsung') }}">
+                <button type="submit" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white">
+                  📢 Publish Langsung
+                </button>
+              </form>
+              <form method="POST" action="{{ url_for('chef_handle_request', req_id=req.id, action='tolak') }}">
+                <button type="submit" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-rose-100 text-rose-700 hover:bg-rose-200 dark:bg-rose-950/50 dark:text-rose-300">
+                  ✕
+                </button>
+              </form>
+            </div>
+            {% else %}
+            <span class="px-2.5 py-1 rounded-full text-xs font-bold {% if req.status == 'Disetujui' %}bg-emerald-100 text-emerald-700{% else %}bg-rose-100 text-rose-700{% endif %}">
+              {{ req.status }}
+            </span>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="5" class="py-6 text-center text-slate-500">
+            Belum ada usulan masakan dari santri.
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- 4. DAFTAR MENU DAPUR (REFERENSI MASAKAN ARCHOR TARGET) -->
+<section id="pilihMasakanCepat" class="mb-12 scroll-mt-20">
+  <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-5">
+    <div>
+      <h2 class="text-xl font-extrabold">Daftar Menu Dapur ({{ recipes|length }} Referensi Masakan)</h2>
+      <p class="text-xs text-slate-500">Pilih jam makan pada masakan di bawah untuk langsung mengganti/mem-publish ke santri.</p>
+    </div>
+
+    <!-- Filter Kategori -->
+    <div class="flex flex-wrap gap-2">
+      <a href="{{ url_for('chef_dashboard') }}#pilihMasakanCepat"
+        class="px-3.5 py-1.5 rounded-full text-xs font-bold transition {% if not kategori_filter %}bg-emerald-600 text-white shadow{% else %}bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700{% endif %}">
+        Semua Kategori
+      </a>
+      {% for k in kategori_list %}
+      <a href="{{ url_for('chef_dashboard', kategori=k) }}#pilihMasakanCepat"
+        class="px-3.5 py-1.5 rounded-full text-xs font-bold transition {% if kategori_filter == k %}bg-emerald-600 text-white shadow{% else %}bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700{% endif %}">
+        {{ k }}
+      </a>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+    {% for r in recipes %}
+    <article class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between">
+      <div>
+        <div class="flex items-center justify-between gap-2 mb-2">
+          <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold
+            {% if r.kategori == 'Takjil' %}bg-purple-100 text-purple-700 dark:bg-purple-950/60 dark:text-purple-300
+            {% elif r.kategori == 'Berkuah' %}bg-sky-100 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300
+            {% else %}bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300{% endif %}">
+            {{ r.kategori }}
+          </span>
+
+          <form method="POST" action="{{ url_for('hapus_resep', recipe_id=r.id) }}"
+            onsubmit="return confirm('Yakin ingin menghapus menu {{ r.nama }}?');">
+            <button type="submit" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-rose-50 text-rose-600 hover:bg-rose-100 dark:bg-rose-950/50 dark:text-rose-400">
+              🗑 Hapus
+            </button>
+          </form>
+        </div>
+
+        <h3 class="text-base font-extrabold text-slate-800 dark:text-slate-100">{{ r.nama }}</h3>
+        {% if r.deskripsi %}
+        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1 line-clamp-2">{{ r.deskripsi }}</p>
+        {% endif %}
+      </div>
+
+      <div class="pt-3 mt-3 border-t border-slate-100 dark:border-slate-800 space-y-1.5">
+        <div class="text-[11px] font-bold text-slate-400">Publish / Ganti Menu ke:</div>
+        <div class="grid grid-cols-3 gap-1.5">
+          <form method="POST" action="{{ url_for('chef_quick_publish', recipe_id=r.id) }}">
+            <input type="hidden" name="waktu_makan" value="Sarapan" />
+            <button type="submit" title="Publish ke Sarapan (Pagi)"
+              class="w-full py-1.5 px-1 rounded-xl text-[11px] font-extrabold text-white bg-purple-600 hover:bg-purple-700 active:scale-[0.98] shadow transition flex items-center justify-center gap-1">
+              <span>🌅</span><span>Pagi</span>
+            </button>
+          </form>
+
+          <form method="POST" action="{{ url_for('chef_quick_publish', recipe_id=r.id) }}">
+            <input type="hidden" name="waktu_makan" value="Makan Siang" />
+            <button type="submit" title="Publish ke Makan Siang"
+              class="w-full py-1.5 px-1 rounded-xl text-[11px] font-extrabold text-white bg-sky-600 hover:bg-sky-700 active:scale-[0.98] shadow transition flex items-center justify-center gap-1">
+              <span>☀️</span><span>Siang</span>
+            </button>
+          </form>
+
+          <form method="POST" action="{{ url_for('chef_quick_publish', recipe_id=r.id) }}">
+            <input type="hidden" name="waktu_makan" value="Makan Malam" />
+            <button type="submit" title="Publish ke Makan Malam"
+              class="w-full py-1.5 px-1 rounded-xl text-[11px] font-extrabold text-white bg-amber-600 hover:bg-amber-700 active:scale-[0.98] shadow transition flex items-center justify-center gap-1">
+              <span>🌙</span><span>Malam</span>
+            </button>
+          </form>
+        </div>
+      </div>
+    </article>
+    {% else %}
+    <div class="col-span-full py-8 text-center text-slate-500 text-sm">
+      Belum ada resep dalam kategori ini.
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+<!-- MODAL TAMBAH MENU -->
+<div id="modalTambahResep" class="fixed inset-0 z-50 hidden bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+  <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-md w-full p-6 border border-slate-200 dark:border-slate-800 shadow-2xl">
+    <div class="flex items-center justify-between mb-4">
+      <h3 class="text-lg font-extrabold">🍲 Tambah Menu Dapur Baru</h3>
+      <button type="button" onclick="closeModal('modalTambahResep')" class="text-slate-400 text-xl">✕</button>
+    </div>
+
+    <form method="POST" action="{{ url_for('tambah_resep') }}" class="space-y-4">
+      <div>
+        <label class="block text-xs font-bold mb-1">Nama Masakan *</label>
+        <input type="text" name="nama" required placeholder="Contoh: Soto Ayam Koya"
+          class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm outline-none focus:ring-2 focus:ring-emerald-500" />
+      </div>
+
+      <div>
+        <label class="block text-xs font-bold mb-1">Kategori Masakan *</label>
+        <select name="kategori" required
+          class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm">
+          <option value="Takjil">Takjil</option>
+          <option value="Berkuah">Berkuah</option>
+          <option value="Tidak Berkuah">Tidak Berkuah</option>
+        </select>
+      </div>
+
+      <div>
+        <label class="block text-xs font-bold mb-1">Deskripsi Singkat (Opsional)</label>
+        <textarea name="deskripsi" rows="2" placeholder="Keterangan masakan..."
+          class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm"></textarea>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" onclick="closeModal('modalTambahResep')" class="px-4 py-2 rounded-xl text-sm bg-slate-100 dark:bg-slate-800">Batal</button>
+        <button type="submit" class="px-5 py-2 rounded-xl text-sm font-bold bg-emerald-600 hover:bg-emerald-700 text-white">Simpan Menu</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  function openModal(id) { document.getElementById(id)?.classList.remove("hidden"); }
+  function closeModal(id) { document.getElementById(id)?.classList.add("hidden"); }
+
+  // JAM & TANGGAL REAL-TIME
+  function updateClock() {
+    const now = new Date();
+    const days = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+    const months = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+
+    const dayName = days[now.getDay()];
+    const date = String(now.getDate()).padStart(2, '0');
+    const month = months[now.getMonth()];
+    const year = now.getFullYear();
+
+    const hours = String(now.getHours()).padStart(2, '0');
+    const minutes = String(now.getMinutes()).padStart(2, '0');
+    const seconds = String(now.getSeconds()).padStart(2, '0');
+
+    const str = `${dayName}, ${date} ${month} ${year} • ${hours}:${minutes}:${seconds} WIB`;
+    document.querySelectorAll(".realtime-clock").forEach(el => el.textContent = str);
+  }
+  setInterval(updateClock, 1000);
+  updateClock();
+
+  // PENANGAN SUBMIT AJAX UNTUK TOMBOL CHEF (PAGI/SIANG/MALAM & STATUS)
+  document.addEventListener("submit", async function (e) {
+    const form = e.target.closest("form.ajax-form");
+    if (!form) return;
+
+    e.preventDefault();
+    const formData = new FormData(form);
+    const submitter = e.submitter;
+    if (submitter && submitter.name) {
+      formData.append(submitter.name, submitter.value);
+    }
+
+    try {
+      const res = await fetch(form.action, {
+        method: "POST",
+        headers: { "X-Requested-With": "XMLHttpRequest" },
+        body: formData
+      });
+
+      if (res.ok) {
+        const data = await res.json();
+
+        if (data.status) {
+          form.querySelectorAll("button[name='status']").forEach((btn) => {
+            if (btn.value === data.status) {
+              btn.className = "btn-status py-1.5 rounded-lg text-[10px] font-bold bg-emerald-600 text-white";
+            } else {
+              btn.className = "btn-status py-1.5 rounded-lg text-[10px] font-bold bg-slate-100 text-slate-600 dark:bg-slate-800";
+            }
+          });
+        }
+
+        if (data.waktu_makan) {
+          const card = form.closest(".bg-white, .dark\\:bg-slate-900");
+          if (card) {
+            card.querySelectorAll(".btn-slot").forEach((btn) => {
+              const slot = btn.getAttribute("data-slot");
+              if (slot === data.waktu_makan) {
+                if (slot === "Sarapan") btn.className = "btn-slot px-2 py-1 rounded-lg text-[11px] font-extrabold bg-purple-600 text-white";
+                else if (slot === "Makan Siang") btn.className = "btn-slot px-2 py-1 rounded-lg text-[11px] font-extrabold bg-sky-500 text-white";
+                else if (slot === "Makan Malam") btn.className = "btn-slot px-2 py-1 rounded-lg text-[11px] font-extrabold bg-amber-500 text-white";
+              } else {
+                btn.className = "btn-slot px-2 py-1 rounded-lg text-[11px] font-extrabold text-slate-500";
+              }
+            });
+          }
+        }
+
+        showToast(data.message || "Berhasil diperbarui!");
+      } else {
+        location.reload();
+      }
+    } catch (err) {
+      location.reload();
+    }
+  });
+
+  function showToast(msg) {
+    let toast = document.getElementById("ajaxToast");
+    if (!toast) {
+      toast = document.createElement("div");
+      toast.id = "ajaxToast";
+      toast.className = "fixed top-4 right-4 z-[10000] px-4 py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-bold shadow-lg flex items-center gap-2 transition-all";
+      document.body.appendChild(toast);
+    }
+    toast.innerHTML = `<span>✅</span> <span>${msg}</span>`;
+    toast.style.display = "flex";
+    setTimeout(() => { toast.style.display = "none"; }, 3000);
+  }
+</script>
+{% endblock %}
