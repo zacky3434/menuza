@@ -17,11 +17,9 @@
     tailwind.config = { darkMode: "class" };
   </script>
   <style>
-    /* Mengunci ruang aman bawah perangkat seluler */
     .pb-safe-nav {
       padding-bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
     }
-    /* Memaksa peramban mengunci footer di GPU layer independen */
     .fix-footer-layer {
       -webkit-transform: translateZ(0);
       transform: translateZ(0);
@@ -32,7 +30,6 @@
 </head>
 <body class="bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100 min-h-screen pb-28 sm:pb-32 relative">
 
-  <!-- KONTEN UTAMA HALAMAN -->
   <main class="max-w-7xl mx-auto px-4 sm:px-6 pt-6">
     {% with messages = get_flashed_messages(with_categories=true) %}
       {% if messages %}
@@ -53,7 +50,7 @@
     {% block content %}{% endblock %}
   </main>
 
-  <!-- NAVBAR BAWAH (TERKUNCI PERMANEN TANPA FLICKER) -->
+  <!-- NAVBAR BAWAH TERKUNCI -->
   {% if session.get('user_id') %}
   <nav class="fixed bottom-0 inset-x-0 w-full z-[9999] bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 shadow-[0_-4px_20px_rgba(0,0,0,0.08)] transform-gpu fix-footer-layer">
     <div class="max-w-md mx-auto px-6 h-16 flex items-center justify-between pb-safe-nav">
@@ -66,14 +63,16 @@
         <span>Beranda</span>
       </a>
 
-      <!-- 2. Menu Dapur -->
+      <!-- 2. Menu Dapur (KHUSUS CHEF - DIHAPUS UNTUK SANTRI) -->
+      {% if session.get('role') == 'chef' %}
       <a href="#pilihMasakanCepat"
          class="flex flex-col items-center gap-1 text-xs font-bold text-slate-500 hover:text-slate-800 dark:text-slate-400">
         <span class="text-xl">🍲</span>
         <span>Menu Dapur</span>
       </a>
+      {% endif %}
 
-      <!-- 3. Info Role & Nama User / Username -->
+      <!-- 3. Info Role & Nama User -->
       <div class="flex flex-col items-center text-center">
         <span class="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full
           {% if session.get('role') == 'chef' %} bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300
